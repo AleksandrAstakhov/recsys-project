@@ -16,7 +16,8 @@ def isolated_s3_settings(monkeypatch):
         monkeypatch.delenv(key, raising=False)
 
 
-def test_s3_preserves_keys_and_skips_private_files(tmp_path, configure):
+def test_s3_preserves_keys_and_skips_private_files(tmp_path, configure, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     root = tmp_path / "results"
     (root / "tables").mkdir(parents=True)
     (root / ".secrets").mkdir()
@@ -24,11 +25,12 @@ def test_s3_preserves_keys_and_skips_private_files(tmp_path, configure):
     result.write_text("tag,ndcg\nce,0.3\n")
     (root / "partial.tmp").write_text("unfinished")
     (root / ".secrets" / "hidden").write_text("excluded")
-    credentials = tmp_path / "s3.jeson"
+    credentials = tmp_path / ".secrets" / "s3.json"
+    credentials.parent.mkdir()
     credentials.write_text(json.dumps({"aws_access_key_id": "test", "aws_secret_access_key": "test",
                                        "bucket": "test-bucket", "prefix": "test-study"}))
     (root / "link").symlink_to(credentials)
-    cfg = configure("task=upload", f"upload.credentials_file={credentials}", f"upload.source={root}")
+    cfg = configure("task=upload", f"upload.source={root}")
     client = boto3.client("s3", aws_access_key_id="test", aws_secret_access_key="test", region_name="us-east-1")
     with Stubber(client) as stub, patch("recsys.s3.boto3.client", return_value=client), \
          patch.object(client, "upload_file", wraps=client.upload_file) as transfer:

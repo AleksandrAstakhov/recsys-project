@@ -223,7 +223,7 @@ uv run --no-sync python -m recsys task=upload upload.source=results upload.bucke
 
 Вторая команда выгружает уже готовые файлы без обучения и GPU. Для каталога `results` ключи будут вида `s3://my-bucket/study-01/results/tables/summary.csv`. Повторная команда использует те же ключи. Ошибка передачи завершает команду с ненулевым кодом.
 
-Локально положите JSON в `.secrets/s3.jeson`. Обязательны `aws_access_key_id` и `aws_secret_access_key`. Для совместимого с S3 сервиса укажите `endpoint_url`, для временных ключей — `aws_session_token`. Поля `region_name`, `bucket` и `prefix` также поддерживаются. Бакет можно задать в файле или через Hydra. Каталог `.secrets/` исключён из Git и контекста MLC.
+Локально положите JSON в `.secrets/s3.json`. Обязательны `aws_access_key_id` и `aws_secret_access_key`. Для совместимого с S3 сервиса укажите `endpoint_url`, для временных ключей — `aws_session_token`. Поля `region_name`, `bucket` и `prefix` также поддерживаются. Бакет можно задать в файле или через Hydra. Каталог `.secrets/` исключён из Git и контекста MLC.
 
 На MLC можно смонтировать файл ключей по тому же пути или передать этот JSON из Vault. Для второго варианта добавьте к команде `mlc job submit` параметры `--env RECSYS_UPLOAD=true --env 'RECSYS_S3_JSON=vault:<путь>#<поле-с-JSON>'`. Место назначения можно переопределить через `--env S3_BUCKET=my-bucket --env S3_PREFIX=study-01`.
 
