@@ -22,5 +22,3 @@ job:
     - {type: files, src: ./configs/, dst: /workdir/configs/, mask: "*.yaml;**/*.yaml"}
     - {type: files, src: ./presets/, dst: /workdir/presets/, mask: "h100.mlc-job-preset.yml"}
     - {type: files, src: ./tests/, dst: /workdir/tests/, mask: "*.py"}
-  output:
-    - {type: files, src: /workdir/results/}
