@@ -1,9 +1,15 @@
 import numpy as np
 import torch
 
-from src.data import popularity_buckets, split_loo, split_temporal
-from src.metrics import accuracy_from_ranks, accuracy_from_topk, gini, logit_popularity_slope, popularity_metrics
-from src.models.sasrec import SASRec
+from recsys.data.sequences import popularity_buckets, split_loo, split_temporal
+from recsys.metrics import (
+    accuracy_from_ranks,
+    accuracy_from_topk,
+    gini,
+    logit_popularity_slope,
+    popularity_metrics,
+)
+from recsys.models.sasrec import SASRec
 
 
 def test_accuracy():

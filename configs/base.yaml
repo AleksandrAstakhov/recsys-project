@@ -8,19 +8,11 @@ defaults:
   - _self_
   - dataset: null
   - experiment: null
-  - override hydra/job_logging: disabled
-
-hydra:
-  job:
-    chdir: false
-  run:
-    dir: .
-  output_subdir: null
 
 seed: 42
 
 output_dir: results/runs
 run_name: null           # auto-generated if null
-tag: null                # variant id (L1_bce1, L7_ssm_logq, ...), set by make_sweep; used by analysis
+tag: null                # variant id (L1_bce1, L7_ssm_logq, ...), set by the experiment grid; used by analysis
 save_model: false
 device: auto             # auto | cpu | cuda

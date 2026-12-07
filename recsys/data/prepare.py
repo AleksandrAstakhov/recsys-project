@@ -1,27 +1,4 @@
-"""Preprocess raw interaction logs into a common format.
-
-Output: data/processed/<name>.npz with
-    seq_items  : int32, concatenated item ids of all users (ids start at 1, 0 = padding)
-    seq_ts     : int64, matching timestamps
-    offsets    : int64, user u owns seq_items[offsets[u]:offsets[u+1]]
-    n_users, n_items
-and data/processed/<name>.json with statistics.
-
-Supported raw formats (--format):
-    ml-1m     ratings.dat        "user::item::rating::ts"
-    ml-20m    ratings.csv        header userId,movieId,rating,timestamp  (also ml-25m / ml-32m)
-    amazon    ratings_<Cat>.csv  no header: user,item,rating,ts  (McAuley 2014 "ratings only")
-              or *.json(.gz) / *.jsonl(.gz) reviews with reviewerID|user_id, asin|parent_asin, unixReviewTime|timestamp
-    csv       any csv with columns given by --cols user,item,ts
-    txt       SASRec-style "user item" per line, already in chronological order (Beauty.txt, Steam.txt)
-
-Examples:
-    python data/prepare.py --format ml-1m  --input raw/ml-1m/ratings.dat --name ml-1m
-    python data/prepare.py --format ml-20m --input raw/ml-20m/ratings.csv --name ml-20m
-    python data/prepare.py --format amazon --input raw/ratings_Beauty.csv --name beauty
-    python data/prepare.py --format txt    --input raw/Steam.txt --name steam
-"""
-import argparse
+"""Convert chronological interaction logs to the common NPZ sequence format."""
 import gzip
 import json
 import os
@@ -99,41 +76,28 @@ def build(df, dedup=False):
     return items, ts, offsets, len(counts), len(item_map)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--format", required=True)
-    ap.add_argument("--input", required=True)
-    ap.add_argument("--name", required=True)
-    ap.add_argument("--out_dir", default="data/processed")
-    ap.add_argument("--cols", default="user,item,ts")
-    ap.add_argument("--k_user", type=int, default=5)
-    ap.add_argument("--k_item", type=int, default=5)
-    ap.add_argument("--min_rating", type=float, default=None)
-    ap.add_argument("--dedup", action="store_true", help="keep only first (user,item) interaction")
-    args = ap.parse_args()
-
-    df = load_raw(args.format, args.input, args.cols, args.min_rating)
+def prepare(*, name, input, format, out_dir, cols="user,item,ts", k_user=5, k_item=5,
+            min_rating=None, dedup=False):
+    df = load_raw(format, input, cols, min_rating)
     n_raw = len(df)
-    df = k_core(df, args.k_user, args.k_item)
-    items, ts, offsets, n_users, n_items = build(df, args.dedup)
+    df = k_core(df, k_user, k_item)
+    if df.empty:
+        raise ValueError(f"No interactions remain for {name} after filtering")
+    items, ts, offsets, n_users, n_items = build(df, dedup)
 
-    os.makedirs(args.out_dir, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=True)
     np.savez_compressed(
-        os.path.join(args.out_dir, f"{args.name}.npz"),
+        os.path.join(out_dir, f"{name}.npz"),
         seq_items=items, seq_ts=ts, offsets=offsets, n_users=n_users, n_items=n_items,
     )
     lens = np.diff(offsets)
     stats = {
-        "name": args.name, "raw_interactions": int(n_raw), "interactions": int(len(items)),
+        "name": name, "raw_interactions": int(n_raw), "interactions": int(len(items)),
         "users": int(n_users), "items": int(n_items),
         "density": float(len(items) / (n_users * n_items)),
         "seq_len_mean": float(lens.mean()), "seq_len_median": float(np.median(lens)),
-        "k_core": [args.k_user, args.k_item], "min_rating": args.min_rating, "dedup": args.dedup,
+        "k_core": [k_user, k_item], "min_rating": min_rating, "dedup": dedup,
     }
-    with open(os.path.join(args.out_dir, f"{args.name}.json"), "w") as f:
+    with open(os.path.join(out_dir, f"{name}.json"), "w") as f:
         json.dump(stats, f, indent=2)
     print(json.dumps(stats, indent=2))
-
-
-if __name__ == "__main__":
-    main()

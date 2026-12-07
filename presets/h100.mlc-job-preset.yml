@@ -14,18 +14,13 @@ job:
       python -m pip install uv==0.11.28
       exec bash scripts/run_a100.sh
   env:
-    GPUS: "0"
-    PER_GPU: "1"
-    HOURS: "72"
-    TRIALS: "25"
     PYTHONUNBUFFERED: "1"
   input:
-    - {type: files, src: ./, dst: /workdir/, mask: "pyproject.toml;uv.lock"}
-    - {type: files, src: ./src/, dst: /workdir/src/, mask: "*.py;**/*.py"}
-    - {type: files, src: ./scripts/, dst: /workdir/scripts/, mask: "*.py;*.sh"}
+    - {type: files, src: ./, dst: /workdir/, mask: "pyproject.toml;uv.lock;run.sh"}
+    - {type: files, src: ./recsys/, dst: /workdir/recsys/, mask: "*.py;**/*.py"}
+    - {type: files, src: ./scripts/, dst: /workdir/scripts/, mask: "*.sh"}
     - {type: files, src: ./configs/, dst: /workdir/configs/, mask: "*.yaml;**/*.yaml"}
-    - {type: files, src: ./analysis/, dst: /workdir/analysis/, mask: "*.py"}
-    - {type: files, src: ./data/, dst: /workdir/data/, mask: "prepare.py"}
+    - {type: files, src: ./presets/, dst: /workdir/presets/, mask: "h100.mlc-job-preset.yml"}
     - {type: files, src: ./tests/, dst: /workdir/tests/, mask: "*.py"}
   output:
     - {type: files, src: /workdir/results/}

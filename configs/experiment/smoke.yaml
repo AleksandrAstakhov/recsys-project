@@ -1,5 +1,5 @@
 # @package _global_
-# Quick local run on the data produced by scripts/make_synthetic.py.
+# Quick local run on the data produced by task=synthetic.
 data:
   name: synth
   max_len: 20

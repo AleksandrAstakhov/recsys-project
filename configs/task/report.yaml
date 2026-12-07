@@ -1,0 +1,7 @@
+action: report
+runs: ${output_dir}
+tables: results/tables
+figures: results/figures
+split: loo
+k: ${eval.k}
+metrics: ["test_aplt@${..k}", "test_arp_ratio@${..k}"]

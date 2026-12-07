@@ -1,0 +1,6 @@
+# Only the path and destination enter the Hydra config. The uploader reads keys at send time.
+enabled: ${oc.decode:${oc.env:RECSYS_UPLOAD,false}}
+credentials_file: .secrets/s3.jeson
+bucket: ${oc.env:S3_BUCKET,null}
+prefix: ${oc.env:S3_PREFIX,null}
+source: null

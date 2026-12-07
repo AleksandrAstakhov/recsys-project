@@ -1,7 +1,5 @@
 # RQ4: do the conclusions survive a global temporal split?
 # Needs real timestamps: ml-1m must be built from grouplens ratings.dat (name ml-1m-ts), not SASRec's ml-1m.txt.
-name: temporal
-base: configs/base.yaml
 fixed:
   data.split: temporal
 grid:

@@ -4,12 +4,12 @@ version = "0.1.0"
 description = "SASRec training objectives and popularity bias experiments"
 requires-python = ">=3.10"
 dependencies = [
+    "boto3>=1.34,<2",
     "hydra-core>=1.3.2,<1.4",
     "matplotlib>=3.7",
     "numpy>=1.24",
     "optuna>=3.4",
     "pandas>=2.0",
-    "pyyaml>=6.0",
     "scipy>=1.10",
     "torch>=2.3",
 ]
@@ -47,4 +47,4 @@ pythonpath = ["."]
 markers = ["smoke: end-to-end training on synthetic data"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E9", "F", "I"]

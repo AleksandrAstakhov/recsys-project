@@ -3,8 +3,6 @@
 # and over-corrected values are run here. L9 (pure in-batch negatives, strongest popularity effect) has no
 # counterpart in the main sweep, so its whole curve is run.
 # Steam is left out on purpose: ~45 GPU-min per run makes 3 seeds x 14 points too expensive for Kaggle.
-name: alpha
-base: configs/base.yaml
 grid:
   data.name: [ml-1m, beauty5, beauty]
   seed: [1, 2, 3]

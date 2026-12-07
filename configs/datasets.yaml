@@ -1,4 +1,4 @@
-# Package each dataset separately for the tuning and sweep tools.
+# Package each dataset separately for the tuning and study.
 defaults:
   - dataset@ml-1m: ml-1m
   - dataset@beauty5: beauty5

@@ -1,7 +1,5 @@
 # RQ1 + RQ3: all losses with their default strengths, every dataset, 3 seeds.
 # Tuned lr/dropout/weight_decay are picked up from results/tuning/best/*.json when present.
-name: main
-base: configs/base.yaml
 grid:
   data.name: [ml-1m, beauty5, beauty, steam]
   seed: [1, 2, 3]

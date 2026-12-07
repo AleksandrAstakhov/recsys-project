@@ -1,13 +1,3 @@
-"""Figures for the report (CPU only). Run analysis/aggregate.py first.
-
-    python analysis/plots.py --x test_aplt@10      # -> results/figures/*.png|pdf
-
-pareto_<ds>   : NDCG@10 vs popularity-bias metric. Lines: alpha curves of logQ / corrected logQ (training-time),
-                beta curves of post-hoc re-scoring (inference-time); points: other losses.  (RQ1-RQ3)
-slope_<ds>    : slope of per-item mean logit on log(popularity), the Wu et al. mechanism check.
-buckets_<ds>  : NDCG@10 on head / mid / tail targets per variant.
-"""
-import argparse
 import os
 
 import matplotlib
@@ -139,7 +129,6 @@ def negatives(summ, ds, out, k=10):
             continue
         for ax, m in zip(axes, [f"test_ndcg@{k}", f"test_arp_ratio@{k}"]):
             ax.errorbar(c.num_neg, c[m], yerr=c.get(m + "_std"), fmt="-o", ms=5, color=col, label=label, capsize=2)
-    ce = s.iloc[0:0]
     for ax, m, title in zip(axes, [f"test_ndcg@{k}", f"test_arp_ratio@{k}"], [f"NDCG@{k}", "ARP ratio (popularity of recs)"]):
         ref = summ[(summ.dataset == ds) & (summ.split == "loo") & (summ.tag == "L4_ce")]
         if not ref.empty:
@@ -154,22 +143,13 @@ def negatives(summ, ds, out, k=10):
     save(fig, out, f"negatives_{ds}")
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--tables", default="results/tables")
-    ap.add_argument("--out", default="results/figures")
-    ap.add_argument("--x", nargs="+", default=["test_aplt@10", "test_arp_ratio@10"])
-    a = ap.parse_args()
-    summ = pd.read_csv(os.path.join(a.tables, "summary.csv"))
-    post = pd.read_csv(os.path.join(a.tables, "posthoc.csv"))
+def figures(tables, out, metrics, k):
+    summ = pd.read_csv(os.path.join(tables, "summary.csv"))
+    post = pd.read_csv(os.path.join(tables, "posthoc.csv"))
     for ds in summ.dataset.unique():
-        for x in a.x:
-            pareto(summ, post, ds, x, a.out)
-        slope(summ, ds, a.out)
-        buckets(summ, ds, a.out)
-        negatives(summ, ds, a.out)
-    print(f"figures -> {a.out}/")
-
-
-if __name__ == "__main__":
-    main()
+        for x in metrics:
+            pareto(summ, post, ds, x, out, k)
+        slope(summ, ds, out)
+        buckets(summ, ds, out, k)
+        negatives(summ, ds, out, k)
+    print(f"figures -> {out}/")

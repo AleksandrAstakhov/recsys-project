@@ -1,0 +1,14 @@
+action: download
+raw_dir: data/raw
+out_dir: ${data.dir}
+sources:
+  sasrec: https://raw.githubusercontent.com/kang205/SASRec/master/data
+  grouplens: https://files.grouplens.org/datasets/movielens
+datasets:
+  ml-1m: {url: "${...sources.sasrec}/ml-1m.txt", format: txt, k: 1}
+  beauty: {url: "${...sources.sasrec}/Beauty.txt", format: txt, k: 1}
+  beauty5: {url: "${...sources.sasrec}/Beauty.txt", format: txt, k: 5}
+  steam: {url: "${...sources.sasrec}/Steam.txt", format: txt, k: 1}
+  ml-1m-ts: {url: "${...sources.grouplens}/ml-1m.zip", member: ml-1m/ratings.dat, format: ml-1m, k: 5}
+  ml-20m: {url: "${...sources.grouplens}/ml-20m.zip", member: ml-20m/ratings.csv, format: ml-20m, k: 5}
+include: [ml-1m, beauty, beauty5, steam, ml-1m-ts]

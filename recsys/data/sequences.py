@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
 
 
 @dataclass
@@ -121,19 +120,17 @@ def left_pad(seq, max_len):
     return out
 
 
-class TrainDataset(Dataset):
-    """Each user gives (input = s[:-1], target = s[1:]) over the last max_len+1 items, left-padded."""
-
-    def __init__(self, seqs, max_len):
-        self.seqs = [s for s in seqs if len(s) >= 2]
-        self.max_len = max_len
-
-    def __len__(self):
-        return len(self.seqs)
-
-    def __getitem__(self, i):
-        s = self.seqs[i][-(self.max_len + 1):]
-        return torch.from_numpy(left_pad(s[:-1], self.max_len)), torch.from_numpy(left_pad(s[1:], self.max_len))
+def training_tensors(seqs, max_len, device):
+    """Right-align each user's input/next-item pairs and transfer both arrays together."""
+    sequences = [seq for seq in seqs if len(seq) >= 2]
+    pairs = np.zeros((2, len(sequences), max_len), dtype=np.int64)
+    for row, seq in enumerate(sequences):
+        window = seq[-(max_len + 1):]
+        width = len(window) - 1
+        pairs[0, row, -width:] = window[:-1]
+        pairs[1, row, -width:] = window[1:]
+    inputs, targets = torch.from_numpy(pairs).to(device)
+    return inputs, targets
 
 
 def eval_batches(es: EvalSet, max_len, batch_size, idx=None):

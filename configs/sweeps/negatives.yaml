@@ -1,6 +1,4 @@
 # Ablation: number of negatives k and popularity-based sampling. Smaller datasets only, 3 seeds.
-name: negatives
-base: configs/base.yaml
 # BCE-family runs sit on a popularity plateau for many epochs; patience 10 stops them too early
 fixed: {train.patience: 50, train.max_epochs: 300}
 grid:

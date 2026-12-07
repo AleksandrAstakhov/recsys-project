@@ -1,8 +1,3 @@
-"""Collect results/runs/*/result.json into tables (CPU only).
-
-    python analysis/aggregate.py                       # -> results/tables/{runs,posthoc,summary}.csv + summary.md
-"""
-import argparse
 import glob
 import json
 import os
@@ -57,7 +52,8 @@ def load(runs_glob):
         rows.append(row)
         for ph in r["posthoc"]:
             post.append({**{k: row[k] for k in KEY + ["seed", "run_name"]}, **ph})
-    return pd.DataFrame(rows), pd.DataFrame(post)
+    posthoc = pd.DataFrame(post) if post else pd.DataFrame(columns=[*KEY, "seed", "run_name", "beta"])
+    return pd.DataFrame(rows), posthoc
 
 
 def summarize(df, metrics):
@@ -87,32 +83,22 @@ def to_markdown(summary, metrics, k=10):
     return "\n".join(lines)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", default="results/runs/*/result.json")
-    ap.add_argument("--out", default="results/tables")
-    ap.add_argument("--k", type=int, default=10)
-    a = ap.parse_args()
-    df, post = load(a.runs)
+def aggregate(runs, out, k):
+    df, post = load(os.path.join(runs, "*/result.json"))
     if df.empty:
         print("no results found")
         return
-    os.makedirs(a.out, exist_ok=True)
-    df.to_csv(os.path.join(a.out, "runs.csv"), index=False)
-    post.to_csv(os.path.join(a.out, "posthoc.csv"), index=False)
-    k = a.k
+    os.makedirs(out, exist_ok=True)
+    df.to_csv(os.path.join(out, "runs.csv"), index=False)
+    post.to_csv(os.path.join(out, "posthoc.csv"), index=False)
     metrics = [f"test_ndcg@{k}", f"test_ndcg@{k}_head", f"test_ndcg@{k}_mid", f"test_ndcg@{k}_tail",
                f"test_arp_ratio@{k}", f"test_aplt@{k}", f"test_coverage@{k}", f"test_gini@{k}",
                f"test_pop_miscal@{k}", "logit_pop_slope", "cost_epoch_sec_mean", "cost_peak_mem_mb"]
     metrics = [m for m in metrics if m in df.columns]
     summ = summarize(df, metrics)
-    summ.to_csv(os.path.join(a.out, "summary.csv"), index=False)
+    summ.to_csv(os.path.join(out, "summary.csv"), index=False)
     md_metrics = [m for m in metrics if not m.startswith("cost")][:8]
-    with open(os.path.join(a.out, "summary.md"), "w") as f:
+    with open(os.path.join(out, "summary.md"), "w") as f:
         f.write(to_markdown(summ, md_metrics, k))
-    print(f"{len(df)} runs, {summ.shape[0]} configurations -> {a.out}/")
+    print(f"{len(df)} runs, {summ.shape[0]} configurations -> {out}/")
     print(to_markdown(summ, md_metrics[:5], k))
-
-
-if __name__ == "__main__":
-    main()

@@ -160,61 +160,72 @@ CE + β лучше во всех 51 случае и по точности, и п
 
 ## Как запустить
 
-### Локальные тесты и одиночный эксперимент
+### Окружение и тесты
 
-Из корня репозитория с установленным uv. Команды проверены на Python 3.12.
+Из корня репозитория:
 
 ```bash
-uv sync --locked --python 3.12 --extra cpu
+uv sync --locked --extra cpu --python 3.12
 uv run --no-sync pre-commit install
-uv run --no-sync pre-commit run --all-files
 uv run --no-sync pytest -q
 ```
 
-Быстрые проверки выполняет `pytest -m "not smoke"`. Маркер `smoke` запускает обучение на синтетических данных. GitHub Actions выполняет хуки и весь набор тестов на CPU при push и pull request.
+GitHub Actions при push и pull request выполняет pre-commit и тесты на CPU. Маркер `pytest -m smoke` запускает обучение на синтетических данных.
+
+### Один эксперимент
+
+Все команды используют один вход Hydra — `python -m recsys`. Без параметров запускается обучение с настройками из `configs/base.yaml`. `dataset=steam` подключает параметры датасета, `loss=ce` выбирает лосс, `train.lr=0.001` меняет отдельное значение. Полный состав конфига показывает `--cfg job --resolve`.
 
 ```bash
-uv run --no-sync python scripts/make_synthetic.py --users 300 --items 150 --max_len 20
-uv run --no-sync python -m src.train experiment=smoke loss=ce seed=1
-uv run --no-sync python -m src.train -m experiment=smoke loss=ce seed=1,2
-uv run --no-sync python -m src.train --cfg job dataset=steam loss=gbce
+uv run --no-sync python -m recsys task=synthetic task.num_users=300 task.num_items=150 task.max_len=20
+uv run --no-sync python -m recsys experiment=smoke loss=ce seed=1
+uv run --no-sync python -m recsys -m experiment=smoke loss=ce seed=2,3
 ```
 
-Hydra собирает группы из `configs/base.yaml`. Группа `dataset=steam` выбирает датасет и его параметры длины истории, батча и валидации. Поле `data.name=steam` меняет только имя, как в прежних запусках. Пресеты лосса: `loss=ce|bce|gbce|ssm`. Параметры можно менять отдельно, например `train.lr=0.001` или `loss.alpha=0.5`. Для сравнения настроек с одним и тем же историческим именем укажите разные `run_name` или `output_dir`. Существующие JSONL-очереди и CLI с `--config`, `--set` и `--force` поддерживаются.
+Готовый запуск определяется по `result.json`. Для сравнения изменённых настроек с тем же именем задайте `run_name` или `output_dir`. Чтобы повторить запуск в его каталоге, укажите `task.force=true`.
 
-### Полное исследование на GPU
+### Полное исследование на локальной GPU
 
 ```bash
-nohup bash scripts/run_a100.sh > run.log 2>&1 &
-tail -f run.log
+bash run.sh
+bash run.sh 'task.devices=[0,1]' task.hours=48
 ```
 
-Скрипт устанавливает CUDA-окружение из uv.lock, готовит четыре набора данных и временной сплит, проверяет тесты на CPU и выполняет тюнинг, основные запуски, абляции и сбор таблиц. По умолчанию на каждой GPU одновременно обучается одна модель. Для двух GPU задайте `GPUS=0,1`. При явном `PER_GPU=2` первые попытки могут делить карту. После сбоя очередь ждёт свободную карту и повторяет запуск отдельно. Параметры обучения при повторе сохраняются, время определяется оставшимся бюджетом. Неустранимая ошибка воркера завершает стадию с ненулевым кодом. После перезапуска очередь пропускает готовые запуски по `result.json`.
+Для локального запуска нужны uv и NVIDIA GPU с совместимым CUDA-драйвером. Скрипт синхронизирует GPU-окружение, проверяет CUDA, выполняет тесты на CPU и вызывает `task=study task.prepare_data=true`. Загрузка пишет в тот же `data.dir`, из которого читает обучение. Номера в `task.devices` отсчитываются от нуля среди устройств, доступных через `CUDA_VISIBLE_DEVICES`. Каждая GPU обучает одну модель за раз. После сбоя повтор получает новый процесс на той же карте. Исчерпанные попытки завершают команду с ошибкой и именем задания. Очередь перестаёт брать новые задания по истечении бюджета. Повторный запуск подхватывает завершённые эксперименты и сохранённые исследования Optuna.
 
-`HOURS` задаёт лимит запуска новых задач (по умолчанию 72), `TRIALS` — бюджет Optuna (25), `USE_MPS=1` включает CUDA MPS при явном параллельном запуске. Команда `uv run --no-sync python scripts/run_all.py --dry` покажет оставшиеся задачи.
+Протокол задаёт `configs/task/study.yaml`. В нём выбираются устройства, стадии, бюджет тюнинга, перенос гиперпараметров и отчёт. Параметры вариантов и сиды лежат в `configs/sweeps/`. При построении задания применяются базовый конфиг, настройки датасета, фиксированные параметры стадии, лучшие параметры Optuna, вариант и значения сетки — в этом порядке.
 
-### MLC на H100
+```bash
+uv run --no-sync python -m recsys task=study task.dry_run=true
+uv run --no-sync python -m recsys task=study 'task.stages=[alpha]' task.tuning.enabled=false
+uv run --no-sync python -m recsys task=report
+```
 
-Пресет вызывает тот же `scripts/run_a100.sh` на одной H100. В контекст входят код, конфиги, тесты и uv.lock. Джобу нужен доступ к источникам датасетов и пакетов. Каталог `results/` сохраняется как артефакты MLC.
+Для подготовки локального файла есть `task=prepare`, например `task.format=txt task.input=raw/Steam.txt task.name=steam`. Команда `task=download` готовит датасеты опубликованного исследования.
+
+### Полное исследование через MLC
+
+Если есть доступ к MLC, отправьте пресет с машины, где настроен клиент `mlc`. GPU на ней не требуется. Кластер выделит одну H100. Внутри задачи `scripts/run_a100.sh` вызовет тот же `run.sh`, а MLC сохранит `results/` в артефакты. Среде выполнения нужен доступ к источникам пакетов и данных.
 
 ```bash
 mlc job lint -p trs --preset-file presets/h100.mlc-job-preset.yml --custom-preset-context ./
 mlc job submit -p trs --preset-file presets/h100.mlc-job-preset.yml --custom-preset-context ./ -d
 ```
 
-Порядок стадий, датасеты для тюнинга, перенос гиперпараметров и пространство поиска Optuna задаёт `configs/study.yaml`. Для своего протокола укажите путь через `STUDY_CONFIG` при запуске скрипта или через `--study` в командах тюнинга и пайплайна.
+### Выгрузка в S3
 
-### Отдельные стадии
+Обычный запуск сохраняет результаты на диске. Добавьте `upload.enabled=true`, чтобы после успешной команды отправить файлы через boto3. Для одиночного обучения отправляется каталог этого запуска, для исследования — `results/`. Свой каталог задаётся через `upload.source`.
 
 ```bash
-uv run --no-sync bash scripts/download_data.sh --with-ts
-uv run --no-sync python scripts/tune_queue.py --datasets ml-1m beauty5 --gpus 0 --trials 25
-uv run --no-sync python scripts/make_sweep.py configs/sweeps/main.yaml
-uv run --no-sync python scripts/run_queue.py jobs/main.jsonl --gpus 0
-uv run --no-sync python analysis/aggregate.py
-uv run --no-sync python analysis/stats.py
-uv run --no-sync python analysis/plots.py
+bash run.sh upload.enabled=true upload.bucket=my-bucket upload.prefix=study-01
+uv run --no-sync python -m recsys task=upload upload.source=results upload.bucket=my-bucket upload.prefix=study-01
 ```
+
+Вторая команда выгружает уже готовые файлы без обучения и GPU. Для каталога `results` ключи будут вида `s3://my-bucket/study-01/results/tables/summary.csv`. Повторная команда использует те же ключи. Ошибка передачи завершает команду с ненулевым кодом.
+
+Локально положите JSON в `.secrets/s3.jeson`. Обязательны `aws_access_key_id` и `aws_secret_access_key`. Для совместимого с S3 сервиса укажите `endpoint_url`, для временных ключей — `aws_session_token`. Поля `region_name`, `bucket` и `prefix` также поддерживаются. Бакет можно задать в файле или через Hydra. Каталог `.secrets/` исключён из Git и контекста MLC.
+
+На MLC можно смонтировать файл ключей по тому же пути или передать этот JSON из Vault. Для второго варианта добавьте к команде `mlc job submit` параметры `--env RECSYS_UPLOAD=true --env 'RECSYS_S3_JSON=vault:<путь>#<поле-с-JSON>'`. Место назначения можно переопределить через `--env S3_BUCKET=my-bucket --env S3_PREFIX=study-01`.
 
 ### Что где лежит после запуска
 

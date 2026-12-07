@@ -1,53 +1,49 @@
+from threading import Barrier, Lock
+from types import SimpleNamespace
+
 import pytest
 
-from scripts import gpu_queue
+from recsys.experiments.queue import resolve_devices, run_jobs
 
 
-class FakeProcess:
-    def __init__(self, clock, duration, status):
-        self.clock = clock
-        self.end = clock[0] + duration
-        self.status = status
+def test_devices_run_concurrently_and_each_job_retries_in_its_slot(monkeypatch):
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    barrier = Barrier(2, timeout=5)
+    lock = Lock()
+    active, calls = set(), []
 
-    def poll(self):
-        return self.status if self.clock[0] >= self.end else None
+    def execute(job, device, attempt, deadline, logs):
+        with lock:
+            assert device not in active
+            active.add(device)
+            calls.append((job.name, device, attempt))
+        if attempt == 0:
+            barrier.wait()
+        with lock:
+            active.remove(device)
+        return int(attempt == 0)
 
-
-def test_failed_job_retries_alone_even_with_parallel_slots(monkeypatch):
-    clock = [0]
-    def advance(seconds):
-        clock[0] += seconds
-
-    monkeypatch.setattr(gpu_queue.time, "sleep", advance)
-    monkeypatch.setattr(gpu_queue.time, "time", lambda: clock[0])
-    active, starts = [], []
-
-    def launch(name, device, attempt):
-        neighbours = [n for n, p in active if p.poll() is None]
-        starts.append((name, attempt, neighbours))
-        duration = 6 if name == "other" else 2
-        status = 1 if name == "oom" and attempt == 0 else 0
-        process = FakeProcess(clock, duration, status)
-        active.append((name, process))
-        return process
-
-    names = ["oom", "other", "next"]
-    assert gpu_queue.run_jobs([(n, n) for n in names], "0", 2, 60, 1, launch) == []
-    assert starts == [("oom", 0, []), ("other", 0, ["oom"]), ("oom", 1, []), ("next", 0, [])]
+    jobs = [SimpleNamespace(name=name) for name in ("first", "second")]
+    run_jobs(jobs, ["0", "1"], float("inf"), 1, None, execute)
+    for job in jobs:
+        attempts = [(device, attempt) for name, device, attempt in calls if name == job.name]
+        assert attempts == [(attempts[0][0], 0), (attempts[0][0], 1)]
 
 
-def test_retry_limit_returns_the_failed_job(monkeypatch):
-    monkeypatch.setattr(gpu_queue.time, "sleep", lambda _: None)
-    attempts = []
-
-    def launch(name, device, attempt):
-        attempts.append(attempt)
-        return FakeProcess([0], 0, 1)
-
-    assert gpu_queue.run_jobs([("a", "a")], "0", 1, float("inf"), 1, launch) == ["a"]
-    assert attempts == [0, 1]
+def test_worker_failure_is_reported():
+    with pytest.raises(RuntimeError, match="bad"):
+        run_jobs([SimpleNamespace(name="bad")], ["cpu"], float("inf"), 0, "logs", lambda *args: 1)
 
 
-def test_duplicate_devices_do_not_bypass_the_slot_limit():
+def test_duplicate_devices_and_expired_budget():
     with pytest.raises(ValueError):
-        gpu_queue.run_jobs([], "0,0", 1, 0, 0, None)
+        run_jobs([], [0, "0"], 0, 1, None)
+    run_jobs([SimpleNamespace(name="pending")], ["cpu"], 0, 1, None, lambda *args: pytest.fail("launched"))
+
+def test_inherited_gpu_allocation():
+    assert resolve_devices([1, 0], "3,GPU-abc") == ["GPU-abc", "3"]
+    assert resolve_devices(["cpu"], "") == ["cpu"]
+    with pytest.raises(ValueError):
+        resolve_devices([2], "3,4")
+    with pytest.raises(ValueError):
+        resolve_devices([0], "")

@@ -1,6 +1,4 @@
 # 2-minute end-to-end check of the whole pipeline on synthetic data (CPU is fine).
-name: smoke
-base: configs/base.yaml
 fixed:
   train.max_epochs: 3
   output_dir: results/smoke_runs

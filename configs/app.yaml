@@ -1,0 +1,13 @@
+defaults:
+  - base
+  - task: train
+  - upload: s3
+  - _self_
+  - override hydra/job_logging: disabled
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: .
+  output_subdir: null

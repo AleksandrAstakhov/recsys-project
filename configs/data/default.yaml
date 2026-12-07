@@ -1,4 +1,4 @@
-name: ml-1m            # name of a processed dataset in data.dir (see data/prepare.py)
+name: ml-1m            # name of a processed dataset in data.dir (see task=prepare)
 dir: data/processed
 split: loo             # loo | temporal
 temporal_val_q: 0.90   # quantile of timestamps for the val cut (temporal split only)

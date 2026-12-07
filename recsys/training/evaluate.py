@@ -1,9 +1,9 @@
 """Full-ranking evaluation on GPU. Produces exact target ranks, top-K lists, post-hoc re-ranked lists and
-per-item mean logits; metrics are then computed on CPU by src.metrics."""
+per-item mean logits; metrics are then computed on CPU by recsys.metrics."""
 import numpy as np
 import torch
 
-from .data import eval_batches
+from recsys.data.sequences import eval_batches
 
 
 @torch.no_grad()

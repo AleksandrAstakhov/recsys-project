@@ -18,7 +18,6 @@ ssm  : sampled softmax with m negatives shared across the batch, optional logit 
 NOTE: the `corrected` variant follows our reading of the paper's derivation; check it against the authors'
 code before reporting final numbers (tests/test_losses.py verifies it converges to the full-CE gradient).
 """
-import math
 
 import torch
 import torch.nn.functional as F

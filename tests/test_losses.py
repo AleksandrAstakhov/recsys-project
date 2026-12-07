@@ -4,8 +4,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from src.losses import bce_loss, ce_loss, gbce_beta, ssm_loss
-from src.samplers import NegativeSampler
+from recsys.losses import bce_loss, ce_loss, gbce_beta, ssm_loss
+from recsys.samplers import NegativeSampler
 
 
 def _setup(n=40, d=8, N=6, seed=0):

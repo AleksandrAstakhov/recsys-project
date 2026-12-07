@@ -1,0 +1,11 @@
+action: synthetic
+name: synth
+num_users: 2000
+num_items: 1000
+topics: 20
+min_len: 5
+max_len: 60
+zipf: 1.1
+stay: 0.8
+seed: 0
+out_dir: ${data.dir}
