@@ -1,0 +1,5 @@
+defaults:
+  - ssm
+  - _self_
+
+name: ce

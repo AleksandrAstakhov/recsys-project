@@ -1,78 +1,48 @@
-"""Tiny config system: YAML + dotted CLI overrides, no extra dependencies."""
-import copy
+"""Compose training configurations with Hydra; retain legacy --set value parsing."""
 import json
+from pathlib import Path
 
 import yaml
+from hydra import compose, initialize_config_dir
+from omegaconf import DictConfig, OmegaConf, open_dict
+
+_MISSING = object()
 
 
-class Cfg(dict):
-    """dict with attribute access (cfg.loss.name)."""
+def compose_config(path="configs/base.yaml", overrides=()):
+    """Hydra composition without a working-directory change or output files."""
+    path = Path(path).resolve()
+    if path.suffix != ".yaml":
+        # Archived flat configs also use .yml and custom file names.
+        return apply_overrides(OmegaConf.load(path), overrides)
+    with initialize_config_dir(version_base="1.3", config_dir=str(path.parent)):
+        return compose(config_name=path.stem, overrides=list(overrides))
 
-    def __getattr__(self, k):
+
+def apply_overrides(cfg, overrides=(), extra=None):
+    """Apply the legacy JSON/YAML values used in archived jobs, in their original order."""
+    cfg = cfg.copy()
+    if extra:
+        with open_dict(cfg):
+            cfg.merge_with(extra)
+    for override in overrides or ():
+        key, value = override.split("=", 1)
         try:
-            return self[k]
-        except KeyError as e:
-            raise AttributeError(k) from e
-
-    def __setattr__(self, k, v):
-        self[k] = v
-
-
-def _wrap(d):
-    if isinstance(d, dict):
-        return Cfg({k: _wrap(v) for k, v in d.items()})
-    if isinstance(d, list):
-        return [_wrap(v) for v in d]
-    return d
-
-
-def _unwrap(d):
-    if isinstance(d, dict):
-        return {k: _unwrap(v) for k, v in d.items()}
-    if isinstance(d, list):
-        return [_unwrap(v) for v in d]
-    return d
-
-
-def deep_update(base, upd):
-    for k, v in upd.items():
-        if isinstance(v, dict) and isinstance(base.get(k), dict):
-            deep_update(base[k], v)
-        else:
-            base[k] = v
-    return base
-
-
-def set_dotted(d, key, value):
-    parts = key.split(".")
-    cur = d
-    for p in parts[:-1]:
-        if p not in cur:
+            value = json.loads(value)
+        except ValueError:
+            value = yaml.safe_load(value)
+        if OmegaConf.select(cfg, key, default=_MISSING) is _MISSING:
             raise KeyError(f"unknown config key: {key}")
-        cur = cur[p]
-    if parts[-1] not in cur:
-        raise KeyError(f"unknown config key: {key}")
-    cur[parts[-1]] = value
+        OmegaConf.update(cfg, key, value, merge=False)
+    return cfg
 
 
 def load_config(path="configs/base.yaml", overrides=None, extra=None):
-    """overrides: list of 'a.b=value' strings (values parsed as YAML). extra: dict merged on top."""
-    with open(path) as f:
-        cfg = yaml.safe_load(f)
-    if extra:
-        cfg = deep_update(copy.deepcopy(cfg), extra)
-    for ov in overrides or []:
-        k, v = ov.split("=", 1)
-        try:
-            val = json.loads(v)          # exact for numbers like 1e-06 (YAML 1.1 reads that as a string)
-        except ValueError:
-            val = yaml.safe_load(v)
-        set_dotted(cfg, k, val)
-    return _wrap(cfg)
+    return apply_overrides(compose_config(path), overrides, extra)
 
 
-def to_dict(cfg):
-    return _unwrap(cfg)
+def to_dict(cfg: DictConfig) -> dict:
+    return OmegaConf.to_container(cfg, resolve=True)
 
 
 def auto_run_name(cfg):
@@ -95,3 +65,20 @@ def auto_run_name(cfg):
             parts.append(f"a{L.alpha}")
     parts.append(f"s{cfg.seed}")
     return "_".join(str(p) for p in parts)
+
+
+def dataset_defaults(path="configs/datasets.yaml"):
+    """Read the dataset overlays as dotted sweep overrides, including old flat manifests."""
+    datasets = to_dict(compose_config(path))
+    defaults = {}
+    for name, config in datasets.items():
+        values = {}
+        for section, fields in config.items():
+            if isinstance(fields, dict):
+                values.update({f"{section}.{key}": value for key, value in fields.items()})
+            else:
+                values[section] = fields
+        # The grid (or tuning command) supplies the dataset name.
+        values.pop("data.name", None)
+        defaults[name] = values
+    return defaults

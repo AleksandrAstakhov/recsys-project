@@ -1,0 +1,4 @@
+hidden: 64
+blocks: 2
+heads: 1
+dropout: 0.2

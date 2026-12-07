@@ -9,6 +9,8 @@ import pytest
 from src.config import load_config
 from src.train import train
 
+pytestmark = pytest.mark.smoke
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CASES = [

@@ -16,7 +16,7 @@ import sys
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from src.config import auto_run_name, load_config  # noqa: E402
+from src.config import apply_overrides, auto_run_name, compose_config, dataset_defaults  # noqa: E402
 
 
 def load_tuned(tuned_dir):
@@ -31,9 +31,10 @@ def load_tuned(tuned_dir):
 def expand(sweep_path, tuned_dir="results/tuning/best", datasets_path="configs/datasets.yaml", only=()):
     with open(sweep_path) as f:
         sw = yaml.safe_load(f)
-    with open(datasets_path) as f:
-        ds_defaults = yaml.safe_load(f) or {}
+    ds_defaults = dataset_defaults(datasets_path)
     tuned = load_tuned(tuned_dir)
+    base_path = sw.get("base", "configs/base.yaml")
+    base = compose_config(base_path)
     grid = sw.get("grid", {})
     keys = list(grid)
     jobs, missing_tuned = [], set()
@@ -62,9 +63,12 @@ def expand(sweep_path, tuned_dir="results/tuning/best", datasets_path="configs/d
                 ov.update(g)
                 ov["tag"] = vid
                 ov_list = [f"{k}={json.dumps(v)}" for k, v in ov.items()]
-                cfg = load_config(sw.get("base", "configs/base.yaml"), ov_list)
-                jobs.append({"run_name": cfg.run_name or auto_run_name(cfg), "output_dir": cfg.output_dir,
-                             "tag": vid, "overrides": ov_list})
+                cfg = apply_overrides(base, ov_list)
+                job = {"run_name": cfg.run_name or auto_run_name(cfg), "output_dir": cfg.output_dir,
+                       "tag": vid, "overrides": ov_list}
+                if base_path != "configs/base.yaml":
+                    job["config"] = base_path
+                jobs.append(job)
     # de-duplicate (e.g. alpha grid hitting a run that already exists in another sweep)
     seen, uniq = set(), []
     for j in jobs:

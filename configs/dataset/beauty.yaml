@@ -1,0 +1,6 @@
+# @package _global_
+data:
+  name: beauty
+  max_len: 50
+eval:
+  val_users: 10000

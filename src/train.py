@@ -8,7 +8,9 @@ import math
 import os
 import random
 import time
+import sys
 
+import hydra
 import numpy as np
 import torch
 
@@ -213,18 +215,31 @@ def train(cfg, verbose=True, trial_callback=None, final_eval=True):
     return result
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="configs/base.yaml")
-    ap.add_argument("--set", nargs="*", default=[], help="overrides like loss.name=ce seed=1")
-    ap.add_argument("--force", action="store_true", help="rerun even if result.json exists")
-    args = ap.parse_args()
-    cfg = load_config(args.config, args.set)
+def run_from_config(cfg, force=False):
     run_name = cfg.run_name or auto_run_name(cfg)
-    if not args.force and os.path.exists(os.path.join(cfg.output_dir, run_name, "result.json")):
+    if not force and os.path.exists(os.path.join(cfg.output_dir, run_name, "result.json")):
         print(f"[skip] {run_name} already done")
         return
     train(cfg)
+
+
+@hydra.main(version_base="1.3", config_path="../configs", config_name="base")
+def hydra_main(cfg):
+    run_from_config(cfg)
+
+
+def main():
+    # Keep existing jobs.jsonl, --force and custom YAML files usable.
+    legacy_flags = {"--config", "--set", "--force"}
+    if any(arg.split("=", 1)[0] in legacy_flags for arg in sys.argv[1:]):
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--config", default="configs/base.yaml")
+        parser.add_argument("--set", nargs="*", default=[])
+        parser.add_argument("--force", action="store_true")
+        args = parser.parse_args()
+        run_from_config(load_config(args.config, args.set), force=args.force)
+    else:
+        hydra_main()
 
 
 if __name__ == "__main__":

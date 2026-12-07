@@ -1,0 +1,6 @@
+defaults:
+  - ssm
+  - _self_
+
+name: bce
+sampler: uniform

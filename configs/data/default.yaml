@@ -1,0 +1,6 @@
+name: ml-1m            # name of a processed dataset in data.dir (see data/prepare.py)
+dir: data/processed
+split: loo             # loo | temporal
+temporal_val_q: 0.90   # quantile of timestamps for the val cut (temporal split only)
+temporal_test_q: 0.95  # quantile of timestamps for the test cut (temporal split only)
+max_len: 200

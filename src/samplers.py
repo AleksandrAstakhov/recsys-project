@@ -20,18 +20,19 @@ class NegativeSampler:
         c = torch.as_tensor(counts[1:], dtype=torch.float64)
         uni = torch.full((n_items,), 1.0 / n_items, dtype=torch.float64)
         unigram = c / c.sum()
-        if kind == "uniform":
-            q = uni
-        elif kind == "pop":
-            p = c.clamp_min(0) ** gamma
-            q = p / p.sum()
-        elif kind == "inbatch":
-            q = unigram
-        elif kind == "mixed":
-            tot = num_neg + num_inbatch
-            q = (num_inbatch * unigram + num_neg * uni) / tot
-        else:
-            raise ValueError(kind)
+        match kind:
+            case "uniform":
+                q = uni
+            case "pop":
+                p = c.clamp_min(0) ** gamma
+                q = p / p.sum()
+            case "inbatch":
+                q = unigram
+            case "mixed":
+                tot = num_neg + num_inbatch
+                q = (num_inbatch * unigram + num_neg * uni) / tot
+            case _:
+                raise ValueError(kind)
         self.q = q.float().to(device)                     # indexed by item_id - 1
         self.pop_probs = (c ** gamma / (c ** gamma).sum()).float().to(device) if kind == "pop" else None
         # log q with a floor so that never-seen items do not produce -inf

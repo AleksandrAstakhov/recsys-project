@@ -1,0 +1,4 @@
+# @package _global_
+data:
+  name: beauty5
+  max_len: 50

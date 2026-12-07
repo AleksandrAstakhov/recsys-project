@@ -1,24 +1,8 @@
-# Per-dataset defaults applied by scripts/make_sweep.py and scripts/tune.py.
-# Sizes after preprocessing (users / items / interactions):
-#   ml-1m   6,040 / 3,416 / 1.0M     SASRec data/ml-1m.txt
-#   beauty5 22,363 / 12,101 / 199k   5-core of SASRec data/Beauty.txt (BERT4Rec / S3Rec version)
-#   beauty  52,204 / 57,289 / 395k   SASRec data/Beauty.txt as is (large sparse catalogue)
-#   steam   334,730 / 13,047 / 3.7M  SASRec data/Steam.txt
-#   ml-20m  ~138k / ~18k / 20M       grouplens ratings.csv, 5-core (needed for the temporal split)
-ml-1m:
-  data.max_len: 200
-beauty5:
-  data.max_len: 50
-beauty:
-  data.max_len: 50
-  eval.val_users: 10000
-steam:
-  data.max_len: 50
-  eval.val_users: 10000
-  train.batch_size: 256
-ml-20m:
-  data.max_len: 200
-  eval.val_users: 10000
-  train.batch_size: 256
-synth:
-  data.max_len: 50
+# Package each dataset separately for the tuning and sweep tools.
+defaults:
+  - dataset@ml-1m: ml-1m
+  - dataset@beauty5: beauty5
+  - dataset@beauty: beauty
+  - dataset@steam: steam
+  - dataset@ml-20m: ml-20m
+  - dataset@synth: synth

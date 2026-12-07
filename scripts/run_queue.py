@@ -1,7 +1,7 @@
 """Run a jobs file on several GPUs in parallel, resumable.
 
 - Skips jobs whose result.json already exists, so a Kaggle session can be restarted and continue where it stopped.
-- Runs `per_gpu` jobs per GPU at once (small SASRec models leave a T4 mostly idle, 2 per GPU is a good default).
+- Each GPU runs one job by default. Retries always get an exclusive slot.
 - Stops launching new jobs after --hours so that the session finishes before Kaggle's 12h limit.
 
     python scripts/run_queue.py jobs/main.jsonl --gpus 0,1 --per_gpu 2 --hours 11
@@ -10,9 +10,11 @@
 import argparse
 import json
 import os
-import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts.gpu_queue import run_jobs, start_worker
 
 
 def main():
@@ -34,55 +36,23 @@ def main():
     print(f"{len(jobs)} jobs, {len(jobs) - len(todo)} done, {len(todo)} to run", flush=True)
     os.makedirs(a.log_dir, exist_ok=True)
 
-    slots = []
-    for g in a.gpus.split(","):
-        slots += [g] * a.per_gpu
-    running = {}  # slot index -> (Popen, job, start)
     deadline = time.time() + a.hours * 3600
-    failed, finished = [], 0
-    while todo or running:
-        for s, (p, j, st) in list(running.items()):
-            if p.poll() is not None:
-                ok = p.returncode == 0
-                finished += ok
-                if not ok:
-                    j["tries"] = j.get("tries", 0) + 1
-                    if j["tries"] <= a.retries:
-                        todo.append(j)          # retried at the end of the queue, when the GPU is less crowded
-                    else:
-                        failed.append(j["run_name"])
-                tag = "ok" if ok else ("FAIL, will retry" if j["run_name"] not in failed else "FAIL")
-                print(f"[{tag}] {j['run_name']} ({(time.time() - st) / 60:.1f} min, "
-                      f"{finished} done, {len(todo)} left)", flush=True)
-                del running[s]
-        for s, dev in enumerate(slots):
-            if s in running or not todo or time.time() > deadline:
-                continue
-            j = todo.pop(0)
-            env = dict(os.environ)
-            # many processes share the machine: keep each one from grabbing every CPU core
-            env.setdefault("OMP_NUM_THREADS", "2")
-            # less fragmentation of the shared GPU memory between many processes
-            env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
-            env.setdefault("MKL_NUM_THREADS", "2")
-            ov = list(j["overrides"])
-            # a job may train until 30 min after the launch deadline, then it evaluates the best checkpoint
-            remaining_h = max(0.05, (deadline + 1800 - time.time()) / 3600)
-            ov.append(f"train.max_hours={remaining_h:.3f}")
-            if dev == "cpu":
-                ov.append("device=cpu")
-            else:
-                env["CUDA_VISIBLE_DEVICES"] = dev
-            log = open(os.path.join(a.log_dir, j["run_name"] + ".log"), "w")
-            p = subprocess.Popen([sys.executable, "-m", "src.train", "--set", *ov], stdout=log,
-                                 stderr=subprocess.STDOUT, env=env)
-            running[s] = (p, j, time.time())
-        if time.time() > deadline and not running:
-            print(f"time budget reached, {len(todo)} jobs left for the next session")
-            break
-        time.sleep(2)
+
+    def launch(job, device, attempt):
+        remaining_h = max(0.05, (deadline + 1800 - time.time()) / 3600)
+        overrides = [*job["overrides"], f"train.max_hours={remaining_h:.3f}"]
+        if device == "cpu":
+            overrides.append("device=cpu")
+        command = [sys.executable, "-m", "src.train"]
+        if "config" in job:
+            command.extend(["--config", job["config"]])
+        log_path = os.path.join(a.log_dir, job["run_name"] + ".log")
+        return start_worker([*command, "--set", *overrides], device, log_path, attempt)
+
+    failed = run_jobs([(job["run_name"], job) for job in todo], a.gpus, a.per_gpu,
+                      deadline, a.retries, launch)
     if failed:
-        print("failed runs (see results/logs):", *failed, sep="\n  ")
+        raise SystemExit("Failed runs: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,14 @@
+# @package _global_
+# Quick local run on the data produced by scripts/make_synthetic.py.
+data:
+  name: synth
+  max_len: 20
+train:
+  max_epochs: 1
+loss:
+  num_neg: 16
+  num_inbatch: 16
+eval:
+  topk_save: 20
+device: cpu
+output_dir: results/smoke_runs

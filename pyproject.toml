@@ -1,0 +1,50 @@
+[project]
+name = "recsys-loss-popbias"
+version = "0.1.0"
+description = "SASRec training objectives and popularity bias experiments"
+requires-python = ">=3.10"
+dependencies = [
+    "hydra-core>=1.3.2,<1.4",
+    "matplotlib>=3.7",
+    "numpy>=1.24",
+    "optuna>=3.4",
+    "pandas>=2.0",
+    "pyyaml>=6.0",
+    "scipy>=1.10",
+    "torch>=2.3",
+]
+
+[project.optional-dependencies]
+cpu = ["torch"]
+gpu = ["torch"]
+
+[dependency-groups]
+dev = ["pytest>=7", "pre-commit>=4", "pre-commit-hooks>=5", "ruff>=0.9"]
+
+[tool.uv]
+package = false
+conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux'" },
+    { index = "pypi", extra = "gpu", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["smoke: end-to-end training on synthetic data"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]

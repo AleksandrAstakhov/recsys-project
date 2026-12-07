@@ -160,60 +160,61 @@ CE + β лучше во всех 51 случае и по точности, и п
 
 ## Как запустить
 
-### Всё одной командой
+### Локальные тесты и одиночный эксперимент
+
+Из корня репозитория с установленным uv. Команды проверены на Python 3.12.
 
 ```bash
-cd recsys-loss-popbias
+uv sync --locked --python 3.12 --extra cpu
+uv run --no-sync pre-commit install
+uv run --no-sync pre-commit run --all-files
+uv run --no-sync pytest -q
+```
+
+Быстрые проверки выполняет `pytest -m "not smoke"`. Маркер `smoke` запускает обучение на синтетических данных. GitHub Actions выполняет хуки и весь набор тестов на CPU при push и pull request.
+
+```bash
+uv run --no-sync python scripts/make_synthetic.py --users 300 --items 150 --max_len 20
+uv run --no-sync python -m src.train experiment=smoke loss=ce seed=1
+uv run --no-sync python -m src.train -m experiment=smoke loss=ce seed=1,2
+uv run --no-sync python -m src.train --cfg job dataset=steam loss=gbce
+```
+
+Hydra собирает группы из `configs/base.yaml`. Группа `dataset=steam` выбирает датасет и его параметры длины истории, батча и валидации. Поле `data.name=steam` меняет только имя, как в прежних запусках. Пресеты лосса: `loss=ce|bce|gbce|ssm`. Параметры можно менять отдельно, например `train.lr=0.001` или `loss.alpha=0.5`. Для сравнения настроек с одним и тем же историческим именем укажите разные `run_name` или `output_dir`. Существующие JSONL-очереди и CLI с `--config`, `--set` и `--force` поддерживаются.
+
+### Полное исследование на GPU
+
+```bash
 nohup bash scripts/run_a100.sh > run.log 2>&1 &
 tail -f run.log
 ```
 
-Скрипт:
-1. ставит зависимости из `requirements.txt`;
-2. скачивает и готовит данные в `data/processed/`;
-3. прогоняет тесты;
-4. запускает весь пайплайн: тюнинг, main, alpha, temporal, negatives;
-5. в конце собирает таблицы (`results/tables/`) и графики (`results/figures/`).
+Скрипт устанавливает CUDA-окружение из uv.lock, готовит четыре набора данных и временной сплит, проверяет тесты на CPU и выполняет тюнинг, основные запуски, абляции и сбор таблиц. По умолчанию на каждой GPU одновременно обучается одна модель. Для двух GPU задайте `GPUS=0,1`. При явном `PER_GPU=2` первые попытки могут делить карту. После сбоя очередь ждёт свободную карту и повторяет запуск отдельно. Параметры обучения при повторе сохраняются, время определяется оставшимся бюджетом. Неустранимая ошибка воркера завершает стадию с ненулевым кодом. После перезапуска очередь пропускает готовые запуски по `result.json`.
 
-**Если запуск прервался,** запустите ту же команду снова: готовые запуски (папки с `result.json`) пропускаются. Упавший запуск автоматически повторяется до двух раз.
+`HOURS` задаёт лимит запуска новых задач (по умолчанию 72), `TRIALS` — бюджет Optuna (25), `USE_MPS=1` включает CUDA MPS при явном параллельном запуске. Команда `uv run --no-sync python scripts/run_all.py --dry` покажет оставшиеся задачи.
 
-**Настройки через переменные окружения:**
+### MLC на H100
+
+Пресет вызывает тот же `scripts/run_a100.sh` на одной H100. В контекст входят код, конфиги, тесты и uv.lock. Джобу нужен доступ к источникам датасетов и пакетов. Каталог `results/` сохраняется как артефакты MLC.
 
 ```bash
-PER_GPU=4 bash scripts/run_a100.sh       # меньше параллельных запусков (карта с меньшей памятью)
-GPUS=0,1 bash scripts/run_a100.sh        # несколько видеокарт
-USE_MPS=0 bash scripts/run_a100.sh       # без CUDA MPS, если на машине с ним проблемы
-HOURS=10 bash scripts/run_a100.sh        # ограничить время запуска новых задач
+mlc job lint -p trs --preset-file presets/h100.mlc-job-preset.yml --custom-preset-context ./
+mlc job submit -p trs --preset-file presets/h100.mlc-job-preset.yml --custom-preset-context ./ -d
 ```
 
-**Ориентиры по памяти:** один запуск занимает от 1 до 3.5 ГБ видеопамяти. 8 параллельных запусков в пике доходили до 80 ГБ на H100. Для карты на 40 ГБ ставьте `PER_GPU=4`, для 16 ГБ `PER_GPU=2`.
+Порядок стадий, датасеты для тюнинга, перенос гиперпараметров и пространство поиска Optuna задаёт `configs/study.yaml`. Для своего протокола укажите путь через `STUDY_CONFIG` при запуске скрипта или через `--study` в командах тюнинга и пайплайна.
 
-**Сколько осталось:** `python scripts/run_all.py --dry`.
-
-### По шагам
+### Отдельные стадии
 
 ```bash
-pip install -r requirements.txt
-bash scripts/download_data.sh --with-ts          # данные
-python -m pytest -q tests                        # тесты, ~10 секунд
-
-# один запуск
-python -m src.train --set data.name=ml-1m loss.name=ce seed=1
-
-# тюнинг (параметры пишутся в results/tuning/best/)
-python scripts/tune_queue.py --datasets ml-1m beauty5 --gpus 0 --per_gpu 8 --trials 25
-
-# одна сетка экспериментов: main | alpha | temporal | negatives
-python scripts/make_sweep.py configs/sweeps/main.yaml
-python scripts/run_queue.py jobs/main.jsonl --gpus 0 --per_gpu 8
-
-# анализ (работает на CPU)
-python analysis/aggregate.py     # таблицы
-python analysis/stats.py         # тесты значимости
-python analysis/plots.py         # графики
+uv run --no-sync bash scripts/download_data.sh --with-ts
+uv run --no-sync python scripts/tune_queue.py --datasets ml-1m beauty5 --gpus 0 --trials 25
+uv run --no-sync python scripts/make_sweep.py configs/sweeps/main.yaml
+uv run --no-sync python scripts/run_queue.py jobs/main.jsonl --gpus 0
+uv run --no-sync python analysis/aggregate.py
+uv run --no-sync python analysis/stats.py
+uv run --no-sync python analysis/plots.py
 ```
-
-Любой параметр из `configs/base.yaml` можно переопределить через `--set`, например `--set loss.name=ssm loss.sampler=mixed loss.correction=logq loss.alpha=0.5`.
 
 ### Что где лежит после запуска
 

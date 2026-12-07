@@ -88,14 +88,15 @@ class LossComputer:
     def __call__(self, H, targets, W):
         mask = targets > 0
         h, pos = H[mask], targets[mask]
-        name = self.L.name
-        if name in ("bce", "gbce"):
-            neg = self.sampler.per_position(h.shape[0], h.device)
-            return bce_loss(h, pos, W, neg, beta=self.beta)
-        if name == "ce":
-            return ce_loss(h, pos, W)
-        if name == "ssm":
-            neg = self.sampler.shared(pos, h.device)
-            return ssm_loss(h, pos, W, neg, self.sampler.log_q(neg), self.sampler.log_q(pos),
-                            self.L.correction, self.L.alpha, self.L.logq_on_positive)
-        raise ValueError(name)
+        match self.L.name:
+            case "bce" | "gbce":
+                neg = self.sampler.per_position(h.shape[0], h.device)
+                return bce_loss(h, pos, W, neg, beta=self.beta)
+            case "ce":
+                return ce_loss(h, pos, W)
+            case "ssm":
+                neg = self.sampler.shared(pos, h.device)
+                return ssm_loss(h, pos, W, neg, self.sampler.log_q(neg), self.sampler.log_q(pos),
+                                self.L.correction, self.L.alpha, self.L.logq_on_positive)
+            case name:
+                raise ValueError(name)

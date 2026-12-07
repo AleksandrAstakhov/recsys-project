@@ -1,0 +1,18 @@
+# Order of stages and trials is part of the published experiment.
+stages: [main, alpha, temporal, negatives]
+tune_datasets: [ml-1m, beauty5]
+transfer:
+  beauty: beauty5
+  steam: beauty5
+  ml-1m-ts: ml-1m
+search_space:
+  train.lr:
+    kind: loguniform
+    low: 0.0001
+    high: 0.003
+  model.dropout:
+    kind: categorical
+    choices: [0.1, 0.2, 0.3, 0.5]
+  train.weight_decay:
+    kind: categorical
+    choices: [0.0, 0.000001, 0.00001, 0.0001]

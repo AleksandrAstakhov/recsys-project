@@ -16,14 +16,20 @@ import optuna
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from src.config import load_config  # noqa: E402
+from src.config import compose_config, dataset_defaults, load_config  # noqa: E402
 from src.train import train  # noqa: E402
 
-SPACE = {
-    "train.lr": ("loguniform", 1e-4, 3e-3),
-    "model.dropout": ("categorical", [0.1, 0.2, 0.3, 0.5]),
-    "train.weight_decay": ("categorical", [0.0, 1e-6, 1e-5, 1e-4]),
-}
+def sample_parameters(trial, search_space):
+    params = {}
+    for key, spec in search_space.items():
+        match spec.kind:
+            case "loguniform":
+                params[key] = trial.suggest_float(key, spec.low, spec.high, log=True)
+            case "categorical":
+                params[key] = trial.suggest_categorical(key, list(spec.choices))
+            case _:
+                raise ValueError(f"Unknown distribution {spec.kind!r} for {key}")
+    return params
 
 
 def variant_overrides(sweep_path, vid):
@@ -43,18 +49,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--variant", required=True)
+    ap.add_argument("--study", default="configs/study.yaml")
     ap.add_argument("--sweep", default="configs/sweeps/main.yaml")
     ap.add_argument("--trials", type=int, default=25)
     ap.add_argument("--max_epochs", type=int, default=100)
     ap.add_argument("--patience", type=int, default=5)
     ap.add_argument("--val_users", type=int, default=5000)
     ap.add_argument("--storage", default=None, help="default: one sqlite file per study (parallel-safe)")
-    ap.add_argument("--set", nargs="*", default=[])
+    ap.add_argument("--set", nargs="*", action="extend", default=[])
     a = ap.parse_args()
 
     os.makedirs("results/tuning/best", exist_ok=True)
-    with open("configs/datasets.yaml") as f:
-        ds = (yaml.safe_load(f) or {}).get(a.dataset, {})
+    ds = dataset_defaults().get(a.dataset, {})
     var = variant_overrides(a.sweep, a.variant)
     # BCE-family sits on a popularity plateau early in training; a short patience prunes every trial there
     patience = max(a.patience, 30) if var.get("loss.name") in ("bce", "gbce") else a.patience
@@ -68,13 +74,10 @@ def main():
                                 load_if_exists=True, sampler=optuna.samplers.TPESampler(seed=0),
                                 pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=5))
 
+    search_space = compose_config(a.study).search_space
+
     def objective(trial):
-        params = {}
-        for k, spec in SPACE.items():
-            if spec[0] == "loguniform":
-                params[k] = trial.suggest_float(k, spec[1], spec[2], log=True)
-            else:
-                params[k] = trial.suggest_categorical(k, spec[1])
+        params = sample_parameters(trial, search_space)
         ov = {**base_ov, **params, "run_name": f"{study_name}__t{trial.number}"}
         cfg = load_config("configs/base.yaml", [f"{k}={json.dumps(v)}" for k, v in ov.items()] + a.set)
 
@@ -86,7 +89,7 @@ def main():
         res = train(cfg, verbose=False, trial_callback=cb, final_eval=False)
         return res["best_val_ndcg_during_training"]
 
-    done = len([t for t in study.trials if t.state.is_finished()])
+    done = len(study.get_trials(states=(optuna.trial.TrialState.COMPLETE, optuna.trial.TrialState.PRUNED)))
     study.optimize(objective, n_trials=max(0, a.trials - done))
     best = {"dataset": a.dataset, "variant": a.variant, "params": study.best_params,
             "val_ndcg": study.best_value, "n_trials": len(study.trials)}
