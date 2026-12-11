@@ -1,0 +1,9 @@
+name: ssm              # bce | gbce | ce | ssm
+sampler: mixed         # uniform | pop | inbatch | mixed  (ce ignores it)
+num_neg: 256           # uniform / pop negatives (k). For bce/gbce: per position. For ssm: shared per batch
+num_inbatch: 256       # in-batch negatives for ssm with sampler=inbatch|mixed (shared per batch)
+pop_gamma: 1.0         # q ~ count^gamma for sampler=pop
+gbce_t: 0.75           # calibration parameter t of gBCE
+correction: none       # none | logq | corrected   (ssm only)
+alpha: 1.0             # strength of the correction: logits - alpha * log q
+logq_on_positive: true # standard logQ (Yi et al. 2019) also shifts the positive logit

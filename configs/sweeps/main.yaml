@@ -1,0 +1,16 @@
+# RQ1 + RQ3: all losses with their default strengths, every dataset, 3 seeds.
+# Tuned lr/dropout/weight_decay are picked up from results/tuning/best/*.json when present.
+grid:
+  data.name: [ml-1m, beauty5, beauty, steam]
+  seed: [1, 2, 3]
+variants:
+  # BCE-family runs can sit on a 'recommend popular items' plateau for dozens of epochs -> longer patience
+  - {id: L1_bce1,      loss.name: bce,  loss.sampler: uniform, loss.num_neg: 1, train.patience: 50, train.max_epochs: 300}
+  - {id: L2_bce,       loss.name: bce,  loss.sampler: uniform, loss.num_neg: 256, train.patience: 50, train.max_epochs: 300}
+  # gBCE tuning collapses on the plateau in every trial, so it is not tuned and uses the base lr / dropout
+  - {id: L3_gbce,      tune: false, loss.name: gbce, loss.sampler: uniform, loss.num_neg: 256, loss.gbce_t: 0.75, train.lr: 0.001, model.dropout: 0.2, train.weight_decay: 0.0, train.patience: 50, train.max_epochs: 300}
+  - {id: L4_ce,        loss.name: ce}
+  - {id: L5_ssm_uni,   loss.name: ssm,  loss.sampler: uniform, loss.num_neg: 256, loss.correction: none}
+  - {id: L6_ssm_mix,   loss.name: ssm,  loss.sampler: mixed,   loss.num_neg: 128, loss.num_inbatch: 128, loss.correction: none}
+  - {id: L7_ssm_logq,  loss.name: ssm,  loss.sampler: mixed,   loss.num_neg: 128, loss.num_inbatch: 128, loss.correction: logq, loss.alpha: 1.0}
+  - {id: L8_ssm_corr,  loss.name: ssm,  loss.sampler: mixed,   loss.num_neg: 128, loss.num_inbatch: 128, loss.correction: corrected, loss.alpha: 1.0}

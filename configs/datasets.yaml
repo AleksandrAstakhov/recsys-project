@@ -1,0 +1,8 @@
+# Package each dataset separately for the tuning and study.
+defaults:
+  - dataset@ml-1m: ml-1m
+  - dataset@beauty5: beauty5
+  - dataset@beauty: beauty
+  - dataset@steam: steam
+  - dataset@ml-20m: ml-20m
+  - dataset@synth: synth

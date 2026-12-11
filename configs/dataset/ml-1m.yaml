@@ -1,0 +1,4 @@
+# @package _global_
+data:
+  name: ml-1m
+  max_len: 200

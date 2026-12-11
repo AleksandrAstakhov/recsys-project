@@ -1,0 +1,8 @@
+# @package _global_
+data:
+  name: ml-20m
+  max_len: 200
+eval:
+  val_users: 10000
+train:
+  batch_size: 256

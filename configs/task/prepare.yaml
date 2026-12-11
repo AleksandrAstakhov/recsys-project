@@ -1,0 +1,10 @@
+action: prepare
+input: ???
+name: ???
+format: ???
+out_dir: ${data.dir}
+cols: user,item,ts
+k_user: 5
+k_item: 5
+min_rating: null
+dedup: false

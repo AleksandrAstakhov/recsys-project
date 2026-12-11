@@ -1,0 +1,9 @@
+k: 10
+topk_save: 100
+filter_seen: true      # exclude items from the user's history when ranking
+val_users: null        # subsample of validation users for speed (null = all)
+# post-hoc re-scoring s - beta * log(count + 1); negative beta adds popularity back
+posthoc_betas: [-1.0, -0.5, -0.25, 0.0, 0.1, 0.25, 0.5, 0.75, 1.0]
+batch_size: 2048       # users scored at once in evaluation (does not change results)
+save_preds: true       # save test ranks, top-K lists and per-item mean logits to npz
+save_topk: 20          # how many of the top-K items to keep in preds.npz (disk on Kaggle is 20 GB)

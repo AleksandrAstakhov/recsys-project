@@ -1,0 +1,8 @@
+# @package _global_
+data:
+  name: steam
+  max_len: 50
+eval:
+  val_users: 10000
+train:
+  batch_size: 256

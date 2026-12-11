@@ -1,0 +1,12 @@
+# RQ2: partial logQ correction, logits - alpha * log q.
+# For mixed negatives alpha=0 equals L6 and alpha=1 equals L7/L8 from the main sweep, so only intermediate
+# and over-corrected values are run here. L9 (pure in-batch negatives, strongest popularity effect) has no
+# counterpart in the main sweep, so its whole curve is run.
+# Steam is left out on purpose: ~45 GPU-min per run makes 3 seeds x 14 points too expensive for Kaggle.
+grid:
+  data.name: [ml-1m, beauty5, beauty]
+  seed: [1, 2, 3]
+variants:
+  - {id: L7_ssm_logq, loss.name: ssm, loss.sampler: mixed, loss.num_neg: 128, loss.num_inbatch: 128, loss.correction: logq, loss.alpha: [0.25, 0.5, 0.75, 1.25]}
+  - {id: L8_ssm_corr, loss.name: ssm, loss.sampler: mixed, loss.num_neg: 128, loss.num_inbatch: 128, loss.correction: corrected, loss.alpha: [0.25, 0.5, 0.75, 1.25]}
+  - {id: L9_ssm_ib_logq, tune_as: L7_ssm_logq, loss.name: ssm, loss.sampler: inbatch, loss.num_inbatch: 256, loss.correction: logq, loss.alpha: [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]}

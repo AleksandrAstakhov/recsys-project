@@ -1,0 +1,18 @@
+# Training defaults shared by the Hydra CLI, research queues and tests.
+defaults:
+  - model: sasrec
+  - loss: ssm
+  - data: default
+  - train: default
+  - eval: full_catalog
+  - _self_
+  - dataset: null
+  - experiment: null
+
+seed: 42
+
+output_dir: results/runs
+run_name: null           # auto-generated if null
+tag: null                # variant id (L1_bce1, L7_ssm_logq, ...), set by the experiment grid; used by analysis
+save_model: false
+device: auto             # auto | cpu | cuda

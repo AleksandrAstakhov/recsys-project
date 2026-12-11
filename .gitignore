@@ -1,0 +1,29 @@
+# Local environment and tool caches
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.DS_Store
+.secrets/
+
+# Downloaded datasets and generated job manifests
+/data/raw/
+/data/processed/
+/jobs/
+
+# Hydra output and local training artifacts
+/.hydra/
+/outputs/
+/multirun/
+/run.log
+/results/runs/
+/results/smoke_runs/
+/results/tuning/
+/results/logs/
+/results/gpu_util.csv
+
+# Keep uv.lock, configs, results/tables and results/figures under version control.

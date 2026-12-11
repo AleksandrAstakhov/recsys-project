@@ -1,0 +1,9 @@
+batch_size: 128
+lr: 1.0e-3
+weight_decay: 0.0
+max_epochs: 200
+eval_every: 1
+patience: 10
+amp: true              # autocast on CUDA: bf16 on A100/H100, fp16 + loss scaling on T4/P100
+max_hours: 11.0        # stop gracefully before the Kaggle 12h session limit
+log_every: 0           # print train loss every N steps (0 = once per epoch)

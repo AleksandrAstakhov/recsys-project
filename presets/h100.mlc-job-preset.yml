@@ -1,0 +1,24 @@
+# mlc job submit -p trs --preset-file presets/h100.mlc-job-preset.yml --custom-preset-context ./ -d
+job:
+  generate_name: recsys-popbias-h100
+  region: cloud-ru
+  flavor: h100-1x
+  priority: medium
+  time_limit: 96h
+  image: docker-hosted.artifactory.tcsbank.ru/trs/cuda13.1.1-cudnn-devel-ubuntu22.04-python3.12:1.38
+  work_dir: /workdir
+  entrypoint: /bin/bash
+  args:
+    - -ec
+    - |
+      python -m pip install uv==0.11.28
+      exec bash scripts/run_a100.sh
+  env:
+    PYTHONUNBUFFERED: "1"
+  input:
+    - {type: files, src: ./, dst: /workdir/, mask: "pyproject.toml;uv.lock;run.sh"}
+    - {type: files, src: ./recsys/, dst: /workdir/recsys/, mask: "*.py;**/*.py"}
+    - {type: files, src: ./scripts/, dst: /workdir/scripts/, mask: "*.sh"}
+    - {type: files, src: ./configs/, dst: /workdir/configs/, mask: "*.yaml;**/*.yaml"}
+    - {type: files, src: ./presets/, dst: /workdir/presets/, mask: "h100.mlc-job-preset.yml"}
+    - {type: files, src: ./tests/, dst: /workdir/tests/, mask: "*.py"}

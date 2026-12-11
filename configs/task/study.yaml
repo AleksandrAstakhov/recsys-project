@@ -1,0 +1,38 @@
+defaults:
+  - /datasets@datasets
+  - /sweeps@sweeps.main: main
+  - /sweeps@sweeps.alpha: alpha
+  - /sweeps@sweeps.temporal: temporal
+  - /sweeps@sweeps.negatives: negatives
+  - /sweeps@sweeps.smoke: smoke
+  - /task@report: report
+  - /task@download: download
+  - _self_
+
+action: study
+devices: ["0"]
+hours: 72
+dry_run: false
+retries: 2
+logs: results/logs
+prepare_data: false
+report_enabled: true
+stages: [main, alpha, temporal, negatives]
+tuning:
+  enabled: true
+  sweep: main
+  datasets: [ml-1m, beauty5]
+  variants: null
+  dir: results/tuning
+  trials: 25
+  retries: 1
+  max_epochs: 100
+  patience: 5
+  bce_patience: 30
+  val_users: 5000
+  seed: 0
+  transfer: {beauty: beauty5, steam: beauty5, ml-1m-ts: ml-1m}
+  search_space:
+    train.lr: {kind: loguniform, low: 0.0001, high: 0.003}
+    model.dropout: {kind: categorical, choices: [0.1, 0.2, 0.3, 0.5]}
+    train.weight_decay: {kind: categorical, choices: [0.0, 0.000001, 0.00001, 0.0001]}

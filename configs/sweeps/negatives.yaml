@@ -1,0 +1,12 @@
+# Ablation: number of negatives k and popularity-based sampling. Smaller datasets only, 3 seeds.
+# BCE-family runs sit on a popularity plateau for many epochs; patience 10 stops them too early
+fixed: {train.patience: 50, train.max_epochs: 300}
+grid:
+  data.name: [ml-1m, beauty5]
+  seed: [1, 2, 3]
+  loss.num_neg: [16, 64, 512]
+variants:
+  - {id: L2_bce,     loss.name: bce,  loss.sampler: uniform}
+  - {id: L3_gbce,    loss.name: gbce, loss.sampler: uniform, loss.gbce_t: 0.75}
+  - {id: L5_ssm_uni, loss.name: ssm,  loss.sampler: uniform, loss.correction: none}
+  - {id: L2_bce_pop, tune_as: L2_bce, loss.name: bce, loss.sampler: pop, loss.pop_gamma: 0.75}

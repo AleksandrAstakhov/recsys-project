@@ -1,0 +1,13 @@
+# 2-minute end-to-end check of the whole pipeline on synthetic data (CPU is fine).
+fixed:
+  train.max_epochs: 3
+  output_dir: results/smoke_runs
+grid:
+  data.name: [synth]
+  seed: [1]
+variants:
+  - {id: L1_bce1,     loss.name: bce, loss.sampler: uniform, loss.num_neg: 1}
+  - {id: L4_ce,       loss.name: ce}
+  - {id: L6_ssm_mix,  loss.name: ssm, loss.sampler: mixed, loss.num_neg: 64, loss.num_inbatch: 64, loss.correction: none}
+  - {id: L7_ssm_logq, loss.name: ssm, loss.sampler: mixed, loss.num_neg: 64, loss.num_inbatch: 64, loss.correction: logq, loss.alpha: 1.0}
+  - {id: L8_ssm_corr, loss.name: ssm, loss.sampler: mixed, loss.num_neg: 64, loss.num_inbatch: 64, loss.correction: corrected, loss.alpha: 1.0}
